@@ -1,0 +1,41 @@
+{
+  "name": "opencode-tmux-notifier",
+  "version": "0.1.0",
+  "description": "Push real-time OpenCode session status to Tmux status bar with cross-session priority jump (OpenCode v2 plugin + Tmux TPM plugin)",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": "./src/index.js",
+  "files": [
+    "src/",
+    "opencode-tmux.tmux",
+    "scripts/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:sh": "sh -n opencode-tmux.tmux scripts/oc-status.sh scripts/oc-jump.sh"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "tmux",
+    "tmux-plugin",
+    "tpm",
+    "status-bar",
+    "notifier"
+  ],
+  "author": "player-q47",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/player-q47/opencode-tmux-notifier.git"
+  },
+  "bugs": {
+    "url": "https://github.com/player-q47/opencode-tmux-notifier/issues"
+  },
+  "homepage": "https://github.com/player-q47/opencode-tmux-notifier#readme"
+}
