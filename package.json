@@ -1,6 +1,6 @@
 {
   "name": "opencode-tmux-notifier",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Push real-time OpenCode session status to Tmux status bar with cross-session priority jump (OpenCode v2 plugin + Tmux TPM plugin)",
   "type": "module",
   "main": "./src/index.js",
