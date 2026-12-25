@@ -58,6 +58,41 @@ replace_all() {
   '
 }
 
+extract_jobs() {
+  OC_SRC="$1" awk '
+    BEGIN {
+      src = ENVIRON["OC_SRC"]
+      out = ""
+      n = length(src)
+      i = 1
+      while (i <= n) {
+        if (substr(src, i, 2) == "##") {
+          i += 2
+          continue
+        }
+        if (substr(src, i, 2) == "#(") {
+          depth = 1
+          j = i + 2
+          while (j <= n && depth > 0) {
+            ch = substr(src, j, 1)
+            if (ch == "(") depth++
+            else if (ch == ")") depth--
+            j++
+          }
+          if (depth == 0) {
+            out = out substr(src, i, j - i)
+            i = j
+            continue
+          }
+          break
+        }
+        i++
+      }
+      printf "%s", out
+    }
+  '
+}
+
 escape_tmux_cond() {
   _escaped=$(replace_all "$1" "," "#,")
   replace_all "$_escaped" "}" "#}"
@@ -202,17 +237,30 @@ if is_truthy "$auto_format"; then
     case "$next_status_left" in
       *"oc-status.sh"*) ;;
       *)
-        desired_status_right="${oc_other_sessions}%H:%M"
-        if [ "$orig_status_right" != "$desired_status_right" ]; then
-          tmux set-option -g status-right "$desired_status_right"
-        fi
-        right_len=$(get_tmux_option "status-right-length" "0")
-        case "$right_len" in
-          ""|*[!0-9]*) right_len=0 ;;
+        # Preserve foreign #(...) background hooks (e.g. tmux-continuum's
+        # continuum_save.sh) and stay idempotent across reloads.
+        case "$orig_status_right" in
+          *"oc-status.sh"*)
+            # Already installed (reload or manual config): never clobber it.
+            ;;
+          *)
+            # Keep every existing #(...) job verbatim as a prefix: hooks and
+            # their output survive; the original surrounding style context
+            # does not. Visible layout uses the auto-format default.
+            preserved_jobs=$(extract_jobs "$orig_status_right")
+            desired_status_right="${preserved_jobs}${oc_other_sessions}%H:%M"
+            if [ "$orig_status_right" != "$desired_status_right" ]; then
+              tmux set-option -g status-right "$desired_status_right"
+            fi
+            right_len=$(get_tmux_option "status-right-length" "0")
+            case "$right_len" in
+              ""|*[!0-9]*) right_len=0 ;;
+            esac
+            if [ "$right_len" -lt 80 ]; then
+              tmux set-option -g status-right-length 80
+            fi
+            ;;
         esac
-        if [ "$right_len" -lt 80 ]; then
-          tmux set-option -g status-right-length 80
-        fi
         ;;
     esac
   fi
