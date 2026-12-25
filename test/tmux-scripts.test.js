@@ -216,6 +216,112 @@ describe("tmux integration", { skip: !HAS_TMUX ? "tmux binary not installed" : f
     })
   })
 
+  it("preserves continuum status-right hooks and stays idempotent across reloads", () => {
+    withIsolatedTmux(({ tmux, runWithServer }) => {
+      tmux("set-option", "-g", "@oc_auto_format", "on")
+      tmux("set-option", "-g", "status-right", '#(/tmp/fake/continuum_save.sh) "user-right"')
+
+      runWithServer(ENTRY_SCRIPT)
+
+      const right = tmux("show-option", "-gv", "status-right")
+      assert.ok(right.includes("#(/tmp/fake/continuum_save.sh)"))
+      assert.ok(right.includes(STATUS_SCRIPT))
+      assert.equal(right, `#(/tmp/fake/continuum_save.sh)#('${STATUS_SCRIPT}' '#{session_id}')%H:%M`)
+      assert.equal(tmux("show-option", "-gv", "status-right-length"), "80")
+
+      runWithServer(ENTRY_SCRIPT)
+      runWithServer(ENTRY_SCRIPT)
+
+      const reloadedRight = tmux("show-option", "-gv", "status-right")
+      assert.equal(reloadedRight, right)
+      assert.equal(reloadedRight.split("oc-status.sh").length - 1, 1)
+      assert.equal(reloadedRight.split("continuum_save.sh").length - 1, 1)
+    })
+  })
+
+  it("preserves a continuum hook injected after auto-format installation", () => {
+    withIsolatedTmux(({ tmux, runWithServer }) => {
+      tmux("set-option", "-g", "@oc_auto_format", "on")
+      runWithServer(ENTRY_SCRIPT)
+
+      const before = tmux("show-option", "-gv", "status-right")
+      tmux("set-option", "-g", "status-right", `#(/tmp/fake/continuum_save.sh)${before}`)
+
+      runWithServer(ENTRY_SCRIPT)
+      const firstReload = tmux("show-option", "-gv", "status-right")
+      runWithServer(ENTRY_SCRIPT)
+      const right = tmux("show-option", "-gv", "status-right")
+
+      assert.equal(right, firstReload)
+      assert.equal(right, `#(/tmp/fake/continuum_save.sh)#('${STATUS_SCRIPT}' '#{session_id}')%H:%M`)
+      assert.equal(right.split("oc-status.sh").length - 1, 1)
+      assert.equal(right.split("continuum_save.sh").length - 1, 1)
+    })
+  })
+
+  it("handles an empty status-right in auto-format mode", () => {
+    withIsolatedTmux(({ tmux, runWithServer }) => {
+      tmux("set-option", "-g", "@oc_auto_format", "on")
+      tmux("set-option", "-g", "status-right", "")
+
+      runWithServer(ENTRY_SCRIPT)
+
+      const right = tmux("show-option", "-gv", "status-right")
+      assert.equal(right, `#('${STATUS_SCRIPT}' '#{session_id}')%H:%M`)
+
+      runWithServer(ENTRY_SCRIPT)
+      assert.equal(tmux("show-option", "-gv", "status-right"), right)
+    })
+  })
+
+  it("leaves foreign status-right jobs unchanged when auto-format is off", () => {
+    withIsolatedTmux(({ tmux, runWithServer }) => {
+      const original = "#(/tmp/fake/continuum_save.sh) %H:%M"
+      tmux("set-option", "-g", "@oc_auto_format", "off")
+      tmux("set-option", "-g", "status-right", original)
+
+      runWithServer(ENTRY_SCRIPT)
+
+      assert.equal(tmux("show-option", "-gv", "status-right"), original)
+    })
+  })
+
+  const jobCases = [
+    {
+      name: "ignores escaped job markers",
+      original: "##(literal) tail",
+      expected: `#('${STATUS_SCRIPT}' '#{session_id}')%H:%M`,
+    },
+    {
+      name: "preserves nested parentheses",
+      original: "#(echo (foo)) tail",
+      expected: `#(echo (foo))#('${STATUS_SCRIPT}' '#{session_id}')%H:%M`,
+    },
+    {
+      name: "preserves multiple jobs in order",
+      original: "#(a.sh) mid #(b.sh) end",
+      expected: `#(a.sh)#(b.sh)#('${STATUS_SCRIPT}' '#{session_id}')%H:%M`,
+    },
+    {
+      name: "discards an unterminated job",
+      original: "#(unterminated",
+      expected: `#('${STATUS_SCRIPT}' '#{session_id}')%H:%M`,
+    },
+  ]
+
+  for (const { name, original, expected } of jobCases) {
+    it(`extracts status-right jobs correctly: ${name}`, () => {
+      withIsolatedTmux(({ tmux, runWithServer }) => {
+        tmux("set-option", "-g", "@oc_auto_format", "on")
+        tmux("set-option", "-g", "status-right", original)
+
+        runWithServer(ENTRY_SCRIPT)
+
+        assert.equal(tmux("show-option", "-gv", "status-right"), expected)
+      })
+    })
+  }
+
   it("handles custom comma-separated styles, empty labels, disabled jump key, and bell off", () => {
     withIsolatedTmux(({ tmux, runWithServer }) => {
       tmux("set-option", "-g", "@oc_auto_format", "on")

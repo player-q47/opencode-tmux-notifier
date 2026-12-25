@@ -105,6 +105,8 @@ set -g @plugin 'player-q47/opencode-tmux-notifier'
 set -g @oc_auto_format 'on'
 ```
 
+Auto-format 会保留 `status-right` 中已有的 `#(...)` 后台钩子（例如 tmux-continuum 的 `continuum_save.sh`），重复 reload 时保持幂等、不会重复拼接；该保留行为仅适用于 `status-right`，不适用于 `window-status-format` 或 `window-status-current-format`。
+
 > **关于 `tmux-sensible` 的 `status-interval`**：`tmux-sensible` 会将 `status-interval` 改为 `5`。由于 OpenCode 插件会在状态变化时主动执行 `refresh-client -S`，如果你希望保持较低轮询开销（如 `15` 秒），可在 TPM 初始化之后设置：
 > ```tmux
 > run '~/.config/tmux/plugins/tpm/tpm && tmux set -g status-interval 15'
@@ -128,7 +130,7 @@ set -g @oc_auto_format 'on'
 
 | 选项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `@oc_auto_format` | `'off'` | 设为 `'on'` 时自动配置默认的 `window-status-format`、`window-status-current-format` 与 `status-right`（若对应位置未使用占位符） |
+| `@oc_auto_format` | `'off'` | 设为 `'on'` 时自动配置默认的 `window-status-format`、`window-status-current-format` 与 `status-right`（若对应位置未使用占位符），并保留 `status-right` 中已有的 `#(...)` 后台钩子 |
 | `@oc_jump_key` | `'Tab'` | `<Prefix> + <key>` 跨 Session 跳转快捷键；设为空字符串 `""` 可禁用快捷键绑定 |
 | `@oc_manage_bell` | `'on'` | 是否自动设置 `monitor-bell on`、`bell-action other`、`visual-bell off` |
 | `@oc_hook_index` | `'90'` | `after-select-window[N]` 与 `client-session-changed[N]` 的 hook 编号，避免覆盖用户自己的 hook |
@@ -261,7 +263,7 @@ Two integration modes are supported:
 1. **Placeholder Interpolation Mode (Recommended, theme-friendly)**:
    With `@oc_auto_format 'off'` (the default), existing theme formats are preserved and only the placeholders `#{oc_badge}`, `#{oc_current_badge}`, and `#{oc_other_sessions}` are expanded. Place `set -g @plugin 'player-q47/opencode-tmux-notifier'` **after** theme plugins (e.g., `catppuccin/tmux`) in your TPM plugin list.
 2. **Auto-Format Mode (`@oc_auto_format 'on'`)**:
-   Automatically sets default `window-status-format`, `window-status-current-format`, and `status-right` (and bumps `status-right-length` to at least `80`) whenever placeholders are not already used.
+   Automatically sets default `window-status-format`, `window-status-current-format`, and `status-right` (and bumps `status-right-length` to at least `80`) whenever placeholders are not already used. Existing `#(...)` background hooks in `status-right` (such as tmux-continuum's `continuum_save.sh`) are preserved across repeated reloads without duplication; this preservation applies only to `status-right`, not to `window-status-format` or `window-status-current-format`.
 
 ### 2. Configuration Reference
 
@@ -277,7 +279,7 @@ Two integration modes are supported:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `@oc_auto_format` | `'off'` | Set `'on'` to install default window and `status-right` formats when placeholders are absent |
+| `@oc_auto_format` | `'off'` | Set `'on'` to install default window and `status-right` formats when placeholders are absent, preserving existing `#(...)` background hooks in `status-right` |
 | `@oc_jump_key` | `'Tab'` | Key bound in `prefix` table to `scripts/oc-jump.sh`; set `""` to disable |
 | `@oc_manage_bell` | `'on'` | Manage `monitor-bell on`, `bell-action other`, `visual-bell off` |
 | `@oc_hook_index` | `'90'` | Hook slot index for `after-select-window[N]` and `client-session-changed[N]` |
